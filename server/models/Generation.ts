@@ -8,6 +8,18 @@ const generationSchema = new mongoose.Schema({
   mediaUrl: { type: String },
   mediaType: { type: String, enum: ["image", "video"] },
   tone: { type: String },
+  platformVariants: {
+    tiktok: {
+      hook: { type: String },
+      caption: { type: String },
+      hashtags: [{ type: String }],
+    },
+    youtube: {
+      title: { type: String },
+      description: { type: String },
+      tags: [{ type: String }],
+    },
+  },
 }, {timestamps: true})
 
 export const Generation = mongoose.model("Generation", generationSchema)

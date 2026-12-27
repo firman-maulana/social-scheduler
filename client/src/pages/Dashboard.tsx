@@ -1,30 +1,64 @@
-import { useEffect, useState } from 'react';
-import { ClockIcon, CheckCircleIcon, Share2Icon, ActivityIcon, SendIcon } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { ClockIcon, CheckCircleIcon, Share2Icon, ActivityIcon, SendIcon, AlertTriangleIcon, ShieldAlertIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { PLATFORMS } from '../assets/assets';
 
 const Dashboard = () => {
     const { user } = useAuth();
-    const [stats, setStats] = useState({ scheduled: 0, published: 0, connectedAccounts: 0 });
+    const [stats, setStats] = useState({
+        scheduled: 0,
+        scheduledToday: 0,
+        published: 0,
+        publishedToday: 0,
+        failed: 0,
+        drafts: 0,
+        connectedAccounts: 0,
+    });
     const [activities, setActivities] = useState<any[]>([]);
+    const [incomingOtps, setIncomingOtps] = useState<any[]>([]);
+    const [now, setNow] = useState(() => Date.now());
+
+    const activeIncomingOtps = useMemo(
+        () => incomingOtps.filter((req) => new Date(req.expiresAt).getTime() > now),
+        [incomingOtps, now]
+    );
+
+    const fetchPendingOtps = async () => {
+        try {
+            const { data } = await api.get("/api/oauth/pending-otps");
+            setIncomingOtps(data?.incomingRequests || []);
+        } catch {
+            // ignore
+        }
+    };
 
     useEffect(() => {
         const fetchDashboardData = async () => {
             try {
-                const [postsRes, accountsRes, activityRes] = await Promise.all([
+                const [postsRes, accountsRes, activityRes, otpRes] = await Promise.all([
                     api.get("/api/posts"),
                     api.get("/api/accounts"),
-                    api.get("/api/activity")
+                    api.get("/api/activity"),
+                    api.get("/api/oauth/pending-otps").catch(() => ({ data: { incomingRequests: [] } })),
                 ]);
 
                 const posts = postsRes.data;
+                const todayStr = new Date().toISOString().slice(0, 10);
+                const isToday = (dateStr?: string) => dateStr ? new Date(dateStr).toISOString().slice(0, 10) === todayStr : false;
+
                 setStats({
                     scheduled: posts.filter((p: any) => p.status === 'scheduled').length,
+                    scheduledToday: posts.filter((p: any) => p.status === 'scheduled' && isToday(p.createdAt)).length,
                     published: posts.filter((p: any) => p.status === 'published').length,
+                    publishedToday: posts.filter((p: any) => p.status === 'published' && isToday(p.updatedAt)).length,
+                    failed: posts.filter((p: any) => p.status === 'failed').length,
+                    drafts: posts.filter((p: any) => p.status === 'draft').length,
                     connectedAccounts: accountsRes.data.filter((a: any) => a.status === 'connected').length,
                 });
                 setActivities(activityRes.data);
+                setIncomingOtps(otpRes.data?.incomingRequests || []);
             } catch (error: any) {
                 console.error("Error fetching dashboard data", error);
             }
@@ -32,24 +66,44 @@ const Dashboard = () => {
         fetchDashboardData();
     }, []);
 
+    // Auto-poll pending OTPs so the alert disappears automatically once verified
+    useEffect(() => {
+        const intervalMs = activeIncomingOtps.length > 0 ? 3000 : 10000;
+        const interval = setInterval(fetchPendingOtps, intervalMs);
+        return () => clearInterval(interval);
+    }, [activeIncomingOtps.length]);
+
+    // 1-second timer so expired OTPs disappear from UI immediately after 1 minute
+    useEffect(() => {
+        if (incomingOtps.length === 0) return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [incomingOtps.length]);
+
     const statCards = [
         {
             label: "Scheduled Posts",
             value: stats.scheduled,
             icon: ClockIcon,
-            trend: "+2 today",
+            trend: stats.scheduledToday > 0 ? `+${stats.scheduledToday} today` : "In queue",
         },
         {
             label: "Published Posts",
             value: stats.published,
             icon: CheckCircleIcon,
-            trend: "All time",
+            trend: stats.publishedToday > 0 ? `+${stats.publishedToday} today` : "All time",
         },
         {
             label: "Connected Accounts",
             value: stats.connectedAccounts,
             icon: Share2Icon,
-            trend: "Active",
+            trend: `${stats.connectedAccounts} active`,
+        },
+        {
+            label: "Failed / Drafts",
+            value: stats.failed + stats.drafts,
+            icon: AlertTriangleIcon,
+            trend: stats.failed > 0 ? `${stats.failed} failed` : `${stats.drafts} drafts`,
         }
     ];
 
@@ -93,6 +147,26 @@ const Dashboard = () => {
                 <h2 className="text-2xl text-slate-900">{getGreeting()}, {user?.name || "User"}!</h2>
                 <p className="text-slate-500 text-sm mt-0.5">Here is what's happening with your accounts today</p>
             </div>
+
+            {/* Incoming OTP Verification Alert */}
+            {activeIncomingOtps.length > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                        <ShieldAlertIcon className="size-5 text-amber-600 shrink-0 mt-0.5" />
+                        <div>
+                            <p className="text-sm font-medium text-amber-900">
+                                {activeIncomingOtps.length} permintaan verifikasi OTP akun sosial media
+                            </p>
+                            <p className="text-xs text-amber-700 mt-0.5">
+                                Kode OTP: <span className="font-mono font-bold tracking-wider">{activeIncomingOtps[0].otpCode}</span> ({activeIncomingOtps[0].handle} - {activeIncomingOtps[0].platform}) • <span className="font-mono">{(() => { const s = Math.max(0, Math.ceil((new Date(activeIncomingOtps[0].expiresAt).getTime() - now) / 1000)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; })()}</span>
+                            </p>
+                        </div>
+                    </div>
+                    <Link to="/accounts" className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium rounded-lg shrink-0 text-center transition-colors">
+                        Kelola di Accounts
+                    </Link>
+                </div>
+            )}
 
             {/* Stat cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">

@@ -7,8 +7,9 @@ import { useAuth } from '../context/AuthContext'
 const pageTitles: Record<string, string> = {
   "/dashboard": "Dashboard",
   "/accounts": "Social Accounts",
-  "/shedule": "Post Scheduler",
+  "/schedule": "Post Scheduler",
   "/ai-composer": "AI Composer",
+  "/analytics": "Analytics & Media",
 }
 
 const Layout = () => {

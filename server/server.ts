@@ -8,6 +8,7 @@ import accountRouter from "./routes/accountRoutes.js";
 import postRouter from "./routes/postRoutes.js";
 import activityRouter from "./routes/activityRoutes.js";
 import cronRouter from "./routes/cronRoutes.js";
+import commentRouter from "./routes/commentRoutes.js";
 import { initScheduler } from "./services/schedulerService.js";
 
 const app = express();
@@ -38,6 +39,7 @@ app.use("/api/accounts", accountRouter);
 app.use("/api/posts", postRouter);
 app.use("/api/activity", activityRouter);
 app.use("/api/cron", cronRouter);
+app.use("/api/comments", commentRouter);
 
 // Global Error Handler
 app.use((err: any, _req: Request, res: Response, _next: NextFunction)=>{

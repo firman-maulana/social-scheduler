@@ -2,7 +2,7 @@
 /* eslint-disable react-refresh/only-export-components */
 
 import React from "react";
-import { SiTiktok, SiYoutube } from "@icons-pack/react-simple-icons";
+import { SiInstagram, SiTiktok, SiYoutube } from "@icons-pack/react-simple-icons";
 import img_1 from "./img-1.jpg";
 import img_2 from "./img-2.jpg";
 import img_3 from "./img-3.jpg";
@@ -18,6 +18,7 @@ export interface Platform {
 export const PLATFORMS: Platform[] = [
     { id: "tiktok", name: "TikTok", icon: SiTiktok, description: "Share short-form videos & trends" },
     { id: "youtube", name: "YouTube", icon: SiYoutube, description: "Upload videos and YouTube Shorts" },
+    { id: "instagram", name: "Instagram", icon: SiInstagram, description: "Share photos, Reels & carousels" },
 ];
 
 export const dummyPostsData: any = [

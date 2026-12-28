@@ -64,6 +64,10 @@ Format the response strictly as valid JSON with these exact fields:
       "title": "compelling SEO-friendly YouTube video/Shorts title (max 90 chars)",
       "description": "detailed YouTube description with call-to-action",
       "tags": ["tag1", "tag2", "tag3"]
+    },
+    "instagram": {
+      "caption": "engaging Instagram caption with line breaks and call-to-action",
+      "hashtags": ["tag1", "tag2", "tag3"]
     }
   }
 }`,
@@ -174,7 +178,7 @@ const parsePlatforms = (platforms) => {
 // POST /api/posts
 export const schedulePost = async (req, res) => {
     try {
-        const { content, title, platforms, scheduledFor, status, publishNow } = req.body;
+        const { content, title, platforms, pillar, scheduledFor, status, publishNow } = req.body;
         const parsedPlatforms = parsePlatforms(platforms);
         let mediaUrl = req.body.mediaUrl;
         let mediaType = req.body.mediaType;
@@ -209,6 +213,7 @@ export const schedulePost = async (req, res) => {
             content,
             ...(title ? { title } : {}),
             platforms: parsedPlatforms,
+            ...(pillar ? { pillar } : {}),
             mediaUrl,
             mediaType,
             scheduledFor: scheduledFor || new Date(),
@@ -235,13 +240,15 @@ export const updatePost = async (req, res) => {
             res.status(404).json({ message: "Post not found" });
             return;
         }
-        const { content, title, platforms, scheduledFor, status, mediaUrl, mediaType } = req.body;
+        const { content, title, platforms, pillar, scheduledFor, status, mediaUrl, mediaType } = req.body;
         if (content !== undefined)
             post.content = content;
         if (title !== undefined)
             post.title = title;
         if (platforms !== undefined)
             post.platforms = parsePlatforms(platforms);
+        if (pillar !== undefined)
+            post.pillar = pillar;
         if (scheduledFor !== undefined)
             post.scheduledFor = new Date(scheduledFor);
         if (status !== undefined)
@@ -361,6 +368,7 @@ export const getAnalytics = async (req, res) => {
         const platformCounts = {
             tiktok: 0,
             youtube: 0,
+            instagram: 0,
         };
         for (const post of posts) {
             if (post.status && statusCounts[post.status] !== undefined) {

@@ -4,7 +4,7 @@ import { ArrowRightIcon, HistoryIcon, Loader2Icon, Wand2Icon, XIcon, CalendarIco
 import toast from "react-hot-toast";
 import api from "../api/axios";
 
-type VariantTab = "general" | "tiktok" | "youtube";
+type VariantTab = "general" | "tiktok" | "youtube" | "instagram";
 
 const AIComposer = () => {
 
@@ -66,6 +66,14 @@ const AIComposer = () => {
       setEditedContent(`${yt.description || ""}${tags ? "\n\n" + tags : ""}`.trim());
       if (!selectedPlatforms.includes("youtube")) {
         setSelectedPlatforms((prev) => [...prev, "youtube"]);
+      }
+    } else if (tab === "instagram" && activeScheduler.platformVariants?.instagram) {
+      const ig = activeScheduler.platformVariants.instagram;
+      const tags = (ig.hashtags || []).map((t: string) => (t.startsWith("#") ? t : `#${t}`)).join(" ");
+      setEditedTitle("");
+      setEditedContent(`${ig.caption || ""}${tags ? "\n\n" + tags : ""}`.trim());
+      if (!selectedPlatforms.includes("instagram")) {
+        setSelectedPlatforms((prev) => [...prev, "instagram"]);
       }
     }
   };
@@ -261,7 +269,7 @@ const AIComposer = () => {
               {activeScheduler.platformVariants && (
                 <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                   <span className="text-xs text-slate-400 mr-1">Adaptation:</span>
-                  {(["general", "tiktok", "youtube"] as VariantTab[]).map((tab) => (
+                  {(["general", "tiktok", "youtube", "instagram"] as VariantTab[]).map((tab) => (
                     <button
                       key={tab}
                       type="button"
@@ -272,7 +280,7 @@ const AIComposer = () => {
                           : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                       }`}
                     >
-                      {tab === "general" ? "General" : tab === "tiktok" ? "TikTok Hook & Caption" : "YouTube Title & Desc"}
+                      {tab === "general" ? "General" : tab === "tiktok" ? "TikTok Hook & Caption" : tab === "youtube" ? "YouTube Title & Desc" : "Instagram Caption"}
                     </button>
                   ))}
                 </div>

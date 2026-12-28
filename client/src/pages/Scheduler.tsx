@@ -38,6 +38,48 @@ const PLATFORM_LIMITS: Record<string, number> = {
 type QueueTab = "scheduled" | "draft" | "published" | "failed";
 type ViewMode = "list" | "calendar";
 
+const CONTENT_PILLARS = [
+  {
+    id: "education",
+    label: "Edukasi",
+    badge: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    dot: "bg-indigo-500",
+  },
+  {
+    id: "entertainment",
+    label: "Hiburan",
+    badge: "bg-purple-50 text-purple-700 border-purple-200",
+    dot: "bg-purple-500",
+  },
+  {
+    id: "promotion",
+    label: "Promo",
+    badge: "bg-amber-50 text-amber-700 border-amber-200",
+    dot: "bg-amber-500",
+  },
+  {
+    id: "storytelling",
+    label: "Storytelling",
+    badge: "bg-teal-50 text-teal-700 border-teal-200",
+    dot: "bg-teal-500",
+  },
+  {
+    id: "behind_the_scenes",
+    label: "Behind the Scenes",
+    badge: "bg-pink-50 text-pink-700 border-pink-200",
+    dot: "bg-pink-500",
+  },
+  {
+    id: "other",
+    label: "Lainnya",
+    badge: "bg-slate-100 text-slate-600 border-slate-200",
+    dot: "bg-slate-400",
+  },
+] as const;
+
+const getPillarMeta = (pillarId?: string) =>
+  CONTENT_PILLARS.find((p) => p.id === pillarId) || CONTENT_PILLARS[CONTENT_PILLARS.length - 1];
+
 const Scheduler = () => {
   const { user } = useAuth();
   const [posts, setPosts] = useState<any[]>([]);
@@ -47,6 +89,8 @@ const Scheduler = () => {
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledTime, setScheduledTime] = useState("");
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [pillar, setPillar] = useState<string>("education");
+  const [pillarFilter, setPillarFilter] = useState<string>("all");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [existingMediaUrl, setExistingMediaUrl] = useState<string | null>(null);
   const [existingMediaType, setExistingMediaType] = useState<"image" | "video" | null>(null);
@@ -92,8 +136,13 @@ const Scheduler = () => {
   }), [posts]);
 
   const filteredPosts = useMemo(
-    () => posts.filter((p) => p.status === queueTab),
-    [posts, queueTab]
+    () =>
+      posts.filter(
+        (p) =>
+          p.status === queueTab &&
+          (pillarFilter === "all" || (p.pillar || "other") === pillarFilter)
+      ),
+    [posts, queueTab, pillarFilter]
   );
 
   // Dynamic character limit based on selected platforms
@@ -143,6 +192,7 @@ const Scheduler = () => {
     setScheduledDate("");
     setScheduledTime("");
     setSelectedPlatforms([]);
+    setPillar("education");
     setMediaFile(null);
     setExistingMediaUrl(null);
     setExistingMediaType(null);
@@ -153,6 +203,7 @@ const Scheduler = () => {
     setTitle(post.title || "");
     setContent(post.content || "");
     setSelectedPlatforms(post.platforms || []);
+    setPillar(post.pillar || "other");
     setMediaFile(null);
     setExistingMediaUrl(post.mediaUrl || null);
     setExistingMediaType(post.mediaType || null);
@@ -182,6 +233,10 @@ const Scheduler = () => {
       toast.error(`Content exceeds ${activeLimitInfo.limit} character limit for ${activeLimitInfo.label}`);
       return;
     }
+    if (selectedPlatforms.includes("instagram") && !mediaFile && !existingMediaUrl) {
+      toast.error("Instagram requires an image or video");
+      return;
+    }
     if (targetStatus === "scheduled" && !publishNow && (!scheduledDate || !scheduledTime)) {
       toast.error("Select date and time");
       return;
@@ -199,6 +254,7 @@ const Scheduler = () => {
           content,
           title,
           platforms: selectedPlatforms,
+          pillar,
           scheduledFor,
           status: targetStatus,
           mediaUrl: existingMediaUrl || "",
@@ -217,6 +273,7 @@ const Scheduler = () => {
         formData.append("scheduledFor", scheduledFor);
         formData.append("status", targetStatus);
         formData.append("platforms", JSON.stringify(selectedPlatforms));
+        formData.append("pillar", pillar);
         if (publishNow) formData.append("publishNow", "true");
         if (mediaFile) {
           formData.append("media", mediaFile);
@@ -304,7 +361,7 @@ const Scheduler = () => {
   return (
     <div className="flex flex-col xl:flex-row gap-6 h-full">
       {/* — Compose panel — */}
-      <div className="w-full xl:w-[460px] shrink-0 space-y-4">
+      <div className="w-full xl:w-[420px] shrink-0 space-y-4">
         <div className="bg-white rounded-2xl border border-slate-200 p-6">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-lg text-slate-800 font-medium">
@@ -361,6 +418,31 @@ const Scheduler = () => {
                     >
                       <p.icon className="size-4" />
                       <span>{p.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Content Pillar */}
+            <div>
+              <label className="block text-xs text-slate-500 uppercase mb-2">Content Pillar</label>
+              <div className="flex flex-wrap gap-2">
+                {CONTENT_PILLARS.map((cp) => {
+                  const active = pillar === cp.id;
+                  return (
+                    <button
+                      key={cp.id}
+                      type="button"
+                      onClick={() => setPillar(cp.id)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-all ${
+                        active
+                          ? `${cp.badge} ring-1 ring-offset-1 ring-slate-300`
+                          : "border-slate-200 text-slate-500 hover:border-slate-300 bg-white"
+                      }`}
+                    >
+                      <span className={`size-2 rounded-full ${cp.dot}`} />
+                      {cp.label}
                     </button>
                   );
                 })}
@@ -579,6 +661,39 @@ const Scheduler = () => {
                   </div>
                 </div>
               </div>
+            ) : previewPlatform === "instagram" ? (
+              <div className="mx-auto w-72 border border-slate-200 rounded-xl overflow-hidden bg-white">
+                <div className="px-3 py-2.5 flex items-center gap-2 border-b border-slate-100">
+                  <div className="size-6 rounded-full bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 flex items-center justify-center text-white text-[10px] font-bold">
+                    {user?.name?.charAt(0).toUpperCase() || "U"}
+                  </div>
+                  <span className="text-xs font-semibold text-slate-800">
+                    {user?.name?.toLowerCase().replace(/\s+/g, "") || "creator"}
+                  </span>
+                </div>
+                <div className="aspect-square bg-slate-100 flex items-center justify-center">
+                  {previewMediaSrc ? (
+                    previewMediaKind === "image" ? (
+                      <img src={previewMediaSrc} alt="Instagram preview" className="w-full h-full object-cover" />
+                    ) : (
+                      <video src={previewMediaSrc} className="w-full h-full object-cover" controls />
+                    )
+                  ) : (
+                    <span className="text-xs text-slate-400">Image / Video required</span>
+                  )}
+                </div>
+                <div className="p-3 space-y-1.5">
+                  <div className="flex items-center gap-3 text-slate-700">
+                    <HeartIcon className="size-4" />
+                    <MessageCircleIcon className="size-4" />
+                    <Share2Icon className="size-4" />
+                  </div>
+                  <p className="text-xs text-slate-700 line-clamp-3 whitespace-pre-wrap">
+                    <span className="font-semibold mr-1">{user?.name?.toLowerCase().replace(/\s+/g, "") || "creator"}</span>
+                    {content || "Your Instagram caption will appear here..."}
+                  </p>
+                </div>
+              </div>
             ) : (
               <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
                 <div className="aspect-video bg-slate-900 relative flex items-center justify-center">
@@ -615,65 +730,80 @@ const Scheduler = () => {
 
       {/* — Queue & Calendar Panels — */}
       <div className="flex-1 flex flex-col gap-5 min-w-0">
-        {/* Top Controls: View Mode & Status Tabs */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                { id: "scheduled", label: "Upcoming", count: counts.scheduled },
-                { id: "draft", label: "Drafts", count: counts.draft },
-                { id: "published", label: "Published", count: counts.published },
-                { id: "failed", label: "Failed", count: counts.failed },
-              ] as { id: QueueTab; label: string; count: number }[]
-            ).map((tab) => (
+        {/* Top Controls: View Mode, Pillar Filter & Status Tabs */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center bg-slate-100 p-1 rounded-xl">
               <button
-                key={tab.id}
-                onClick={() => {
-                  setQueueTab(tab.id);
-                  setViewMode("list");
-                }}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all ${
-                  viewMode === "list" && queueTab === tab.id
-                    ? "bg-red-500 text-white"
-                    : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                onClick={() => setViewMode("list")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  viewMode === "list" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
                 }`}
               >
-                <span>{tab.label}</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    viewMode === "list" && queueTab === tab.id
-                      ? "bg-white/20 text-white"
-                      : tab.id === "failed" && tab.count > 0
-                      ? "bg-red-100 text-red-600"
-                      : "bg-slate-200 text-slate-700"
-                  }`}
-                >
-                  {tab.count}
-                </span>
+                <ListIcon className="size-3.5" />
+                Queue
               </button>
-            ))}
+              <button
+                onClick={() => setViewMode("calendar")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                  viewMode === "calendar" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
+                }`}
+              >
+                <CalendarDaysIcon className="size-3.5" />
+                Calendar
+              </button>
+            </div>
+
+            <select
+              value={pillarFilter}
+              onChange={(e) => setPillarFilter(e.target.value)}
+              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-600 outline-none"
+              title="Filter by Content Pillar"
+            >
+              <option value="all">All Pillars</option>
+              {CONTENT_PILLARS.map((cp) => (
+                <option key={cp.id} value={cp.id}>
+                  {cp.label}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl">
-            <button
-              onClick={() => setViewMode("list")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                viewMode === "list" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
-              }`}
-            >
-              <ListIcon className="size-3.5" />
-              Queue
-            </button>
-            <button
-              onClick={() => setViewMode("calendar")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                viewMode === "calendar" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
-              }`}
-            >
-              <CalendarDaysIcon className="size-3.5" />
-              Calendar
-            </button>
-          </div>
+          {viewMode === "list" && (
+            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+              {(
+                [
+                  { id: "scheduled", label: "Upcoming", count: counts.scheduled },
+                  { id: "draft", label: "Drafts", count: counts.draft },
+                  { id: "published", label: "Published", count: counts.published },
+                  { id: "failed", label: "Failed", count: counts.failed },
+                ] as { id: QueueTab; label: string; count: number }[]
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setQueueTab(tab.id)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    queueTab === tab.id
+                      ? "bg-red-500 text-white"
+                      : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                      queueTab === tab.id
+                        ? "bg-white/20 text-white"
+                        : tab.id === "failed" && tab.count > 0
+                        ? "bg-red-100 text-red-600"
+                        : "bg-slate-200 text-slate-700"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Content Area */}
@@ -699,6 +829,15 @@ const Scheduler = () => {
                         <span className={`text-[11px] px-2 py-0.5 rounded-full border capitalize ${statusPillColor[post.status] || ""}`}>
                           {post.status}
                         </span>
+                        {(() => {
+                          const pm = getPillarMeta(post.pillar);
+                          return (
+                            <span className={`inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border ${pm.badge}`}>
+                              <span className={`size-1.5 rounded-full ${pm.dot}`} />
+                              {pm.label}
+                            </span>
+                          );
+                        })()}
                         {post.mediaType && (
                           <span className="text-[11px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded capitalize">
                             {post.mediaType}
@@ -795,6 +934,15 @@ const Scheduler = () => {
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-3 pb-2 border-b border-slate-100">
+              {CONTENT_PILLARS.map((cp) => (
+                <span key={cp.id} className="inline-flex items-center gap-1.5 text-[11px] text-slate-600">
+                  <span className={`size-2 rounded-full ${cp.dot}`} />
+                  {cp.label}
+                </span>
+              ))}
+            </div>
+
             <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-400 pb-1">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
                 <div key={d} className="py-1">{d}</div>
@@ -808,6 +956,7 @@ const Scheduler = () => {
                 }
                 const dayKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
                 const dayPosts = posts.filter((p) => {
+                  if (pillarFilter !== "all" && (p.pillar || "other") !== pillarFilter) return false;
                   const pd = new Date(p.scheduledFor || p.createdAt);
                   const pk = `${pd.getFullYear()}-${String(pd.getMonth() + 1).padStart(2, "0")}-${String(pd.getDate()).padStart(2, "0")}`;
                   return pk === dayKey;
@@ -829,20 +978,24 @@ const Scheduler = () => {
                       {day.getDate()}
                     </span>
                     <div className="space-y-1 overflow-y-auto max-h-20">
-                      {dayPosts.map((p) => (
-                        <button
-                          key={p._id}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleEditPost(p);
-                          }}
-                          className={`w-full text-left text-[10px] px-1.5 py-0.5 rounded border truncate ${statusPillColor[p.status] || ""}`}
-                          title={p.content}
-                        >
-                          {p.content}
-                        </button>
-                      ))}
+                      {dayPosts.map((p) => {
+                        const pm = getPillarMeta(p.pillar);
+                        return (
+                          <button
+                            key={p._id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditPost(p);
+                            }}
+                            className={`w-full text-left text-[10px] px-1.5 py-0.5 rounded border truncate flex items-center gap-1 ${pm.badge}`}
+                            title={`[${pm.label} • ${p.status}] ${p.content}`}
+                          >
+                            <span className={`size-1.5 rounded-full shrink-0 ${pm.dot}`} />
+                            <span className="truncate">{p.content}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );

@@ -3,6 +3,7 @@ import { User } from "../models/User.js";
 import { Account } from "../models/Account.js";
 import { AccountTransferOtp } from "../models/AccountTransferOtp.js";
 const OTP_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const MAX_CONNECTED_ACCOUNTS = 2;
 // Helper to ensure user has a Zernio Profile.
 const getOrCreateZernioProfile = async (user) => {
     try {
@@ -35,6 +36,11 @@ const getOrCreateZernioProfile = async (user) => {
 export const generateAuthUrl = async (req, res) => {
     try {
         const { platform } = req.params;
+        const connectedCount = await Account.countDocuments({ user: req.user._id, status: "connected" });
+        if (connectedCount >= MAX_CONNECTED_ACCOUNTS) {
+            res.status(400).json({ message: `Maksimal ${MAX_CONNECTED_ACCOUNTS} akun sosial media yang dapat dihubungkan.` });
+            return;
+        }
         const profileId = await getOrCreateZernioProfile(req.user);
         const rawOrigin = req.headers.origin || req.headers.referer?.replace(/\/$/, '') || process.env.FRONTEND_URL || "https://ai-generate-social-media-scheduler.vercel.app";
         const parsedOrigin = new URL(rawOrigin).origin;
@@ -84,9 +90,10 @@ export const syncAccounts = async (req, res) => {
         });
         const data = result.data;
         const zernioAccounts = data?.accounts || (Array.isArray(data) ? data : []);
-        const supportedPlatforms = ["tiktok", "youtube"];
+        const supportedPlatforms = ["tiktok", "youtube", "instagram"];
         const syncedAccounts = [];
         const pendingVerifications = [];
+        let currentUserCount = await Account.countDocuments({ user: req.user._id, status: "connected" });
         for (const zAccount of zernioAccounts) {
             const zid = zAccount._id || zAccount.id;
             if (!zid) {
@@ -134,6 +141,9 @@ export const syncAccounts = async (req, res) => {
                 }
                 continue;
             }
+            if (!existingAccount && currentUserCount >= MAX_CONNECTED_ACCOUNTS) {
+                continue;
+            }
             const account = await Account.findOneAndUpdate({ zernioAccountId: zid }, {
                 user: req.user._id,
                 platform: normalizedPlatform,
@@ -142,6 +152,9 @@ export const syncAccounts = async (req, res) => {
                 status: "connected",
                 avatarUrl,
             }, { upsert: true, returnDocument: 'after' });
+            if (!existingAccount) {
+                currentUserCount++;
+            }
             syncedAccounts.push(account);
         }
         res.json({ syncedAccounts, pendingVerifications });
@@ -206,7 +219,7 @@ export const resendPendingOtp = async (req, res) => {
         await record.save();
         res.json({
             transferId: record._id,
-            message: "Kode OTP baru telah dikirim ke akun pemilik (berlaku 2 menit).",
+            message: "Kode OTP baru telah dikirim ke akun pemilik.",
             expiresAt: record.expiresAt,
         });
     }
@@ -234,6 +247,11 @@ export const verifyAccountTransfer = async (req, res) => {
         }
         if (record.otpCode !== String(otpCode).trim()) {
             res.status(400).json({ message: "Kode OTP tidak valid" });
+            return;
+        }
+        const connectedCount = await Account.countDocuments({ user: req.user._id, status: "connected" });
+        if (connectedCount >= MAX_CONNECTED_ACCOUNTS) {
+            res.status(400).json({ message: `Maksimal ${MAX_CONNECTED_ACCOUNTS} akun sosial media yang dapat dihubungkan. Putuskan salah satu akun terlebih dahulu.` });
             return;
         }
         const existingAccount = await Account.findById(record.account);

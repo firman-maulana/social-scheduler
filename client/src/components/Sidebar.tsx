@@ -1,4 +1,4 @@
-import { BarChart3Icon, CalendarDaysIcon, LayoutDashboardIcon, LogOutIcon, UsersIcon, Wand2Icon } from 'lucide-react'
+import { BarChart3Icon, CalendarDaysIcon, LayoutDashboardIcon, LogOutIcon, MessageSquareIcon, UsersIcon, Wand2Icon } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
@@ -13,6 +13,7 @@ export const Sidebar = ({isOpen, setIsOpen} : {isOpen: boolean, setIsOpen: (val:
       {name: "Accounts", path: "/accounts", icon: UsersIcon },
       {name: "Scheduler", path: "/schedule", icon: CalendarDaysIcon},
       {name: "AI Composer", path: "/ai-composer", icon: Wand2Icon},
+      {name: "Messages", path: "/messages", icon: MessageSquareIcon},
       {name: "Analytics", path: "/analytics", icon: BarChart3Icon},
     ]
 

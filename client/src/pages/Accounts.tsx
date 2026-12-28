@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { PlusIcon, ShieldCheckIcon, KeyRoundIcon, CopyIcon, XIcon } from 'lucide-react';
 import AccountList from '../components/AccountList';
-import { PLATFORMS } from '../assets/assets';
 import PlatformPickerModal from '../components/PlatformPickerModal';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
@@ -207,7 +206,7 @@ const Accounts = () => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm">
         <div>
           <h2 className="text-xl text-slate-900">Connected Accounts</h2>
-          <p className="text-slate-500 text-sm mt-0.5">{accounts.length} of {PLATFORMS.length} platforms connected</p>
+          <p className="text-slate-500 text-sm mt-0.5">{accounts.length} of 2 max accounts connected</p>
         </div>
         <button onClick={() => setShowPlatformPicker(true)} className="flex items-center gap-2 px-5 py-2.5 bg-red-500 hover:bg-red-600 text-white rounded-full font-medium transition-all w-full sm:w-auto justify-center">
           <PlusIcon className="size-4" /> Connect Account

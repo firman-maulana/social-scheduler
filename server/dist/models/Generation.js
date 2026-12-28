@@ -17,6 +17,10 @@ const generationSchema = new mongoose.Schema({
             description: { type: String },
             tags: [{ type: String }],
         },
+        instagram: {
+            caption: { type: String },
+            hashtags: [{ type: String }],
+        },
     },
 }, { timestamps: true });
 export const Generation = mongoose.model("Generation", generationSchema);

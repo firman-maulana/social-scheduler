@@ -9,6 +9,7 @@ const pageTitles: Record<string, string> = {
   "/accounts": "Social Accounts",
   "/schedule": "Post Scheduler",
   "/ai-composer": "AI Composer",
+  "/messages": "Messages & Comments",
   "/analytics": "Analytics & Media",
 }
 
